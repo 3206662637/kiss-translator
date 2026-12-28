@@ -43,6 +43,7 @@ import {
   MSG_TRANS_PUTRULE,
   MSG_TRANS_GETRULE,
   MSG_SAVE_RULE,
+  MSG_REMEMBER_PAGE_SERVICE,
   MSG_TOUCH_TRANSLATE_MODE_SET,
   MSG_TOUCH_TRANSLATE_STATE,
   OPT_LANGS_FROM_REVERSED as OPT_LANGS_FROM,
@@ -534,6 +535,40 @@ export default function PopupCont({
   const putRuleValue = useCallback(
     (name, value, options) => putRuleValues({ [name]: value }, options),
     [putRuleValues]
+  );
+  const rememberLastPageService =
+    (contextSetting?.rememberLastPageService ??
+      setting?.rememberLastPageService) === true;
+  const selectService = useCallback(
+    async (slug) => {
+      if (!canTranslatePage || isInCurrentBlacklist) return;
+      const pageUpdate = putRuleValue("apiSlug", slug);
+      if (!rememberLastPageService) return pageUpdate;
+      try {
+        // 后台负责持久化，避免点击服务后立即关闭扩展弹窗而丢失选择。
+        await (isExt
+          ? sendBgMsg(MSG_REMEMBER_PAGE_SERVICE, slug)
+          : updateSetting((previous) =>
+              previous.rememberLastPageService === true &&
+              getEnabledApis(previous.transApis).some(
+                (api) => api.apiSlug === slug
+              )
+                ? { lastPageServiceSlug: slug }
+                : {}
+            ));
+      } catch (error) {
+        showActionError(error);
+      }
+      return pageUpdate;
+    },
+    [
+      canTranslatePage,
+      isInCurrentBlacklist,
+      putRuleValue,
+      rememberLastPageService,
+      showActionError,
+      updateSetting,
+    ]
   );
   const handleSwapLanguages = useCallback(() => {
     const { fromLang, toLang } = ruleRef.current;
@@ -1033,7 +1068,7 @@ export default function PopupCont({
                     key={service.key}
                     title={service.name}
                     disabled={blockedControls}
-                    onClick={() => void putRuleValue("apiSlug", service.key)}
+                    onClick={() => void selectService(service.key)}
                   >
                     <ApiProviderIcon
                       apiType={service.type}
@@ -1309,7 +1344,7 @@ export default function PopupCont({
             aria-checked={service.key === apiSlug}
             selected={service.key === apiSlug}
             onClick={() => {
-              void putRuleValue("apiSlug", service.key);
+              void selectService(service.key);
               setOpenMenu(null);
             }}
           >

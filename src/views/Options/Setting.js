@@ -5,6 +5,10 @@ import IconButton from "@mui/material/IconButton";
 import { EditIcon } from "../../components/icons";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
+import Switch from "@mui/material/Switch";
+import FormControl from "@mui/material/FormControl";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import FormHelperText from "@mui/material/FormHelperText";
 import MenuItem from "@mui/material/MenuItem";
 import MenuCheckGlyph from "../../components/MenuCheckGlyph";
 import Link from "@mui/material/Link";
@@ -305,6 +309,7 @@ export default function Settings() {
     parseLatex = false,
     autoTranslateClipboard = false,
     checkUpdate = true,
+    rememberLastPageService = false,
     popupDefaultView = OPT_POPUP_DEFAULT_VIEW_PAGE,
   } = setting;
   const normalizedPopupDefaultView = OPT_POPUP_DEFAULT_VIEW_ALL.includes(
@@ -371,6 +376,28 @@ export default function Settings() {
                 </TextField>
               </Grid>
             )}
+            <Grid item xs={12} sm={12} md={6} lg={6}>
+              <FormControl fullWidth>
+                <FormControlLabel
+                  control={
+                    <Switch
+                      name="rememberLastPageService"
+                      checked={rememberLastPageService === true}
+                      inputProps={{
+                        "aria-describedby": "remember-page-service-hint",
+                      }}
+                      onChange={(_, checked) =>
+                        updateSetting({ rememberLastPageService: checked })
+                      }
+                    />
+                  }
+                  label={i18n("remember_last_page_service")}
+                />
+                <FormHelperText id="remember-page-service-hint">
+                  {i18n("remember_last_page_service_hint")}
+                </FormHelperText>
+              </FormControl>
+            </Grid>
             {/* 页面打开时是否预先初始化运行环境 */}
             <Grid item xs={12} sm={12} md={6} lg={6}>
               <TextField

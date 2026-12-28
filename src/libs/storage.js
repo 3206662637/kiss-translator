@@ -574,6 +574,11 @@ const mergeSettingWithDefault = (setting) => {
   ]);
   return {
     ...mergedSetting,
+    rememberLastPageService: mergedSetting.rememberLastPageService === true,
+    lastPageServiceSlug:
+      typeof mergedSetting.lastPageServiceSlug === "string"
+        ? mergedSetting.lastPageServiceSlug.trim()
+        : "",
     styleCycle: [...new Set(styleCycle)].filter(
       (slug) => typeof slug === "string" && availableStyles.has(slug)
     ),

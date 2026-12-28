@@ -45,7 +45,10 @@ jest.mock("@streamparser/json", () => ({ JSONParser: jest.fn() }));
 // jsdom 并非扩展页面，使用空实现避免 webextension-polyfill 在模块初始化时主动抛错。
 jest.mock("webextension-polyfill", () => ({}));
 jest.mock("./subRules", () => ({ loadOrFetchSubRules: jest.fn() }));
-jest.mock("./sync", () => ({ trySyncRules: jest.fn() }));
+jest.mock("./sync", () => ({
+  trySyncRules: jest.fn(),
+  trySyncSetting: jest.fn(),
+}));
 
 const readStoredJson = (key) => JSON.parse(window.localStorage.getItem(key));
 
@@ -61,6 +64,77 @@ function loadGmStorageModule() {
   jest.dontMock("./client");
   return storageModule;
 }
+
+describe("remember last page service setting", () => {
+  const { rememberPageService } = require("./rememberPageService");
+  const { trySyncSetting } = require("./sync");
+  const baseline = {
+    version: CURRENT_SETTINGS_VERSION,
+    rememberLastPageService: true,
+    lastPageServiceSlug: "first",
+    uiLang: "zh",
+    transApis: [
+      { apiSlug: "first", apiType: "Google" },
+      { apiSlug: "second", apiType: "Google" },
+      { apiSlug: "disabled", apiType: "Google", isDisabled: true },
+    ],
+  };
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    trySyncSetting.mockClear();
+    window.localStorage.setItem(STOKEY_SETTING, JSON.stringify(baseline));
+  });
+  afterEach(() => window.localStorage.clear());
+
+  test("normalizes legacy and invalid settings to opt-out", () => {
+    expect(
+      normalizeStoredSetting({ version: CURRENT_SETTINGS_VERSION })
+    ).toMatchObject({
+      rememberLastPageService: false,
+      lastPageServiceSlug: "",
+    });
+    expect(
+      normalizeStoredSetting({
+        ...baseline,
+        rememberLastPageService: "true",
+        lastPageServiceSlug: 123,
+      })
+    ).toMatchObject({
+      rememberLastPageService: false,
+      lastPageServiceSlug: "",
+    });
+  });
+
+  test("updates only the opted-in preference and starts settings sync", async () => {
+    expect((await rememberPageService("second")).changed).toBe(true);
+    expect(readStoredJson(STOKEY_SETTING)).toMatchObject({
+      rememberLastPageService: true,
+      lastPageServiceSlug: "second",
+      uiLang: "zh",
+    });
+    expect(trySyncSetting).toHaveBeenCalledTimes(1);
+    expect((await rememberPageService("second")).changed).toBe(false);
+    expect(trySyncSetting).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(["disabled", "missing", "", null])(
+    "rejects unavailable service %s",
+    async (slug) => {
+      expect((await rememberPageService(slug)).changed).toBe(false);
+      expect(readStoredJson(STOKEY_SETTING)).toEqual(baseline);
+      expect(trySyncSetting).not.toHaveBeenCalled();
+    }
+  );
+
+  test("checks the current opt-in inside the transaction", async () => {
+    const off = { ...baseline, rememberLastPageService: false };
+    window.localStorage.setItem(STOKEY_SETTING, JSON.stringify(off));
+    expect((await rememberPageService("second")).changed).toBe(false);
+    expect(readStoredJson(STOKEY_SETTING)).toEqual(off);
+    expect(trySyncSetting).not.toHaveBeenCalled();
+  });
+});
 
 describe("settings storage migration", () => {
   test("defaults missing style cycles and preserves saved selection order and empty cycles", async () => {

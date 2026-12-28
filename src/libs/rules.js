@@ -10,6 +10,7 @@ import { getRulesWithDefault, saveEdit, getDisabledSubRules } from "./storage";
 import { trySyncRules } from "./sync";
 import { logger } from "./log";
 import { splitSelectorList } from "./selectorList";
+import { getEnabledApis } from "./apiSelection";
 
 export { checkRules } from "./ruleValidation";
 
@@ -312,8 +313,23 @@ export const resolveRuleContext = async (
   );
 };
 
-export const matchRule = async (href, setting) =>
-  (await resolveRuleContext(href, setting)).effective;
+export const matchRule = async (href, setting) => {
+  const context = await resolveRuleContext(href, setting);
+  const explicit = (rule) =>
+    Boolean(rule?.apiSlug && rule.apiSlug !== GLOBAL_KEY);
+  const remembered = setting?.lastPageServiceSlug;
+  // 记忆只作为新的网页运行时默认服务，不修改规则编辑器或已保存的规则。
+  // 个人、订阅规则显式指定的服务始终优先。
+  if (
+    setting?.rememberLastPageService === true &&
+    remembered &&
+    !explicit(context.personal) &&
+    !explicit(context.subscription) &&
+    getEnabledApis(setting.transApis).some((api) => api.apiSlug === remembered)
+  )
+    return { ...context.effective, apiSlug: remembered };
+  return context.effective;
+};
 
 /** Apply a popup edit without mutating either the request or stored rules. */
 const applySavedRule = (rules, curRule) => {

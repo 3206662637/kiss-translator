@@ -21,6 +21,7 @@ export const MSG_FETCH = "kiss_fetch"; // 代理请求 (避免内容脚本跨域
 export const MSG_GET_HTTPCACHE = "get_httpcache"; // 获取网页翻译请求的本地缓存
 export const MSG_PUT_HTTPCACHE = "put_httpcache"; // 写入翻译请求的缓存数据
 export const MSG_OPEN_OPTIONS = "open_options"; // 打开扩展设置页面消息
+export const MSG_REMEMBER_PAGE_SERVICE = "remember_page_service";
 export const MSG_SAVE_RULE = "save_rule"; // 保存自定义的网页翻译规则
 export const MSG_EDIT_RULE = "edit_site_rule";
 export const MSG_RULE_EDITOR = "open_rule_editor";

@@ -18,6 +18,11 @@ const { DEFAULT_API_LIST, OPT_TRANS_MICROSOFT } = require("./api");
 const { GLOBAL_KEY } = require("./rules");
 
 describe("translation box defaults", () => {
+  test("does not remember the last page translation service by default", () => {
+    expect(DEFAULT_SETTING.rememberLastPageService).toBe(false);
+    expect(DEFAULT_SETTING.lastPageServiceSlug).toBe("");
+  });
+
   test("translates language variants by default", () => {
     expect(DEFAULT_SETTING.translateVariants).toBe(true);
   });

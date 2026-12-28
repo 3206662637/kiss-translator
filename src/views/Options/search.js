@@ -10,6 +10,7 @@ export const SETTINGS_SEARCH_KEYS = {
     "settings_reset",
     "ui_lang",
     "popup_default_view",
+    "remember_last_page_service",
     "if_pre_init",
     "auto_translate_clipboard",
     "fab_click_action",

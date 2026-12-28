@@ -12,6 +12,7 @@ import {
   MSG_AREA_SELECT_TRANSLATE,
   MSG_RULE_EDITOR,
   MSG_SAVE_RULE,
+  MSG_REMEMBER_PAGE_SERVICE,
   MSG_TRANS_GETRULE,
   MSG_TRANS_PUTRULE,
   MSG_TRANS_TOGGLE,
@@ -276,6 +277,68 @@ describe("PopupCont capability parity", () => {
   afterEach(() => {
     jest.useRealTimers();
     document.body.innerHTML = "";
+  });
+
+  test.each([false, true])(
+    "only remembers an explicit page service when enabled (%s)",
+    async (enabled) => {
+      mockIsExt = true;
+      mockContextSetting = { blacklist: "", rememberLastPageService: enabled };
+      const transApis = ["google", "deepl"].map((apiSlug) => ({
+        apiSlug,
+        apiType: "Google",
+        apiName: apiSlug,
+      }));
+      const processActions = jest.fn(({ args }) => ({ rule: args }));
+      const view = renderPopupCont(
+        { setting: { transApis }, processActions },
+        { statefulRule: true }
+      );
+      try {
+        await flushEffects();
+        await act(async () =>
+          view.container
+            .querySelector('.kt-popup-service[title="deepl"]')
+            .click()
+        );
+        expect(processActions).toHaveBeenCalledWith({
+          action: MSG_TRANS_PUTRULE,
+          args: { apiSlug: "deepl" },
+        });
+        expect(
+          mockSendBgMsg.mock.calls.filter(
+            ([action]) => action === MSG_REMEMBER_PAGE_SERVICE
+          )
+        ).toEqual(enabled ? [[MSG_REMEMBER_PAGE_SERVICE, "deepl"]] : []);
+        expect(saveRule).not.toHaveBeenCalled();
+      } finally {
+        view.cleanup();
+      }
+    }
+  );
+
+  test("automatic fallback does not change the remembered service even when opted in", async () => {
+    mockIsExt = true;
+    mockContextSetting = { blacklist: "", rememberLastPageService: true };
+    const processActions = jest.fn(({ args }) => ({ rule: args }));
+    const view = renderPopupCont(
+      { rule: { apiSlug: "removed" }, processActions },
+      { statefulRule: true }
+    );
+    try {
+      await flushEffects();
+      expect(processActions).toHaveBeenCalledWith({
+        action: MSG_TRANS_PUTRULE,
+        args: { apiSlug: "google" },
+      });
+      expect(
+        mockSendBgMsg.mock.calls.filter(
+          ([action]) => action === MSG_REMEMBER_PAGE_SERVICE
+        )
+      ).toEqual([]);
+    } finally {
+      view.cleanup();
+    }
   });
 
   test.each(["disabled", "removed"])(
@@ -1764,55 +1827,65 @@ describe("PopupCont capability parity", () => {
     view.cleanup();
   });
 
-  test("selects an overflow service from a portal menu without growing the service row", async () => {
-    const setting = {
-      transApis: ["google", "deepl", "microsoft", "openai", "claude"].map(
-        (apiSlug) => ({
-          apiSlug,
-          apiName: apiSlug,
-          apiType: "Google",
-        })
-      ),
-    };
-    const processActions = jest.fn(({ args }) => ({ rule: args }));
-    const view = renderPopupCont(
-      { setting, processActions },
-      { statefulRule: true }
-    );
-    try {
-      await flushEffects();
-      const visibleServices = () => [
-        ...view.container.querySelectorAll(".kt-popup-service"),
-      ];
-      expect(visibleServices()).toHaveLength(3);
-      const moreServices = view.container.querySelector(
-        ".kt-popup-more-service"
+  test.each([false, true])(
+    "selects an overflow service without growing the row and remembers only when enabled (%s)",
+    async (enabled) => {
+      mockIsExt = true;
+      mockContextSetting = { blacklist: "", rememberLastPageService: enabled };
+      const setting = {
+        transApis: ["google", "deepl", "microsoft", "openai", "claude"].map(
+          (apiSlug) => ({
+            apiSlug,
+            apiName: apiSlug,
+            apiType: "Google",
+          })
+        ),
+      };
+      const processActions = jest.fn(({ args }) => ({ rule: args }));
+      const view = renderPopupCont(
+        { setting, processActions },
+        { statefulRule: true }
       );
-      expect(moreServices.getAttribute("aria-expanded")).toBe("false");
-      act(() => moreServices.click());
-      expect(moreServices.getAttribute("aria-expanded")).toBe("true");
-      const choices = [...document.body.querySelectorAll('[role="menuitem"]')];
-      const overflowService = choices.find((choice) =>
-        choice.textContent.includes("openai")
-      );
-      expect(overflowService).toBeDefined();
-      expect(view.container.contains(overflowService)).toBe(false);
-      await act(async () => overflowService.click());
-      expect(processActions).toHaveBeenCalledWith({
-        action: MSG_TRANS_PUTRULE,
-        args: { apiSlug: "openai" },
-      });
-      expect(visibleServices()).toHaveLength(3);
-      expect(visibleServices().map((service) => service.textContent)).toEqual([
-        "google",
-        "deepl",
-        "openai",
-      ]);
-      expect(moreServices.getAttribute("aria-expanded")).toBe("false");
-    } finally {
-      view.cleanup();
+      try {
+        await flushEffects();
+        const visibleServices = () => [
+          ...view.container.querySelectorAll(".kt-popup-service"),
+        ];
+        expect(visibleServices()).toHaveLength(3);
+        const moreServices = view.container.querySelector(
+          ".kt-popup-more-service"
+        );
+        expect(moreServices.getAttribute("aria-expanded")).toBe("false");
+        act(() => moreServices.click());
+        expect(moreServices.getAttribute("aria-expanded")).toBe("true");
+        const choices = [
+          ...document.body.querySelectorAll('[role="menuitemradio"]'),
+        ];
+        const overflowService = choices.find((choice) =>
+          choice.textContent.includes("openai")
+        );
+        expect(overflowService).toBeDefined();
+        expect(view.container.contains(overflowService)).toBe(false);
+        await act(async () => overflowService.click());
+        expect(processActions).toHaveBeenCalledWith({
+          action: MSG_TRANS_PUTRULE,
+          args: { apiSlug: "openai" },
+        });
+        expect(
+          mockSendBgMsg.mock.calls.filter(
+            ([action]) => action === MSG_REMEMBER_PAGE_SERVICE
+          )
+        ).toEqual(enabled ? [[MSG_REMEMBER_PAGE_SERVICE, "openai"]] : []);
+        expect(visibleServices()).toHaveLength(3);
+        expect(visibleServices().map((service) => service.textContent)).toEqual(
+          ["google", "deepl", "openai"]
+        );
+        expect(moreServices.getAttribute("aria-expanded")).toBe("false");
+      } finally {
+        view.cleanup();
+      }
     }
-  });
+  );
 
   test("filters capability-only services from the row, overflow count and menu and reacts to capability changes", async () => {
     const translators = ["one", "two", "three", "four"].map((apiSlug) => ({
@@ -1855,7 +1928,7 @@ describe("PopupCont capability parity", () => {
       expect(more.textContent).toContain("+1");
       act(() => more.click());
       expect(
-        [...document.body.querySelectorAll('[role="menuitem"]')].map(
+        [...document.body.querySelectorAll('[role="menuitemradio"]')].map(
           (item) => item.textContent
         )
       ).toEqual(["one", "two", "three", "four"]);

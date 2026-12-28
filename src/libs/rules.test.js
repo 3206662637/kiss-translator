@@ -176,6 +176,50 @@ describe("rules enabled state", () => {
     }));
   });
 
+  test.each([
+    [false, "last", false, "global"],
+    [true, "last", false, "last"],
+    [true, "last", true, "global"],
+    [true, "missing", false, "global"],
+    ["true", "last", false, "global"],
+  ])(
+    "resolves remembered page service only when opted in and enabled (%s %s %s)",
+    async (optIn, slug, disabled, expected) => {
+      getRulesWithDefault.mockResolvedValue([
+        { pattern: "*", apiSlug: "global" },
+        { pattern: "fixed.example", apiSlug: "fixed" },
+        { pattern: "inherited.example", apiSlug: "*", selector: "article" },
+      ]);
+      loadOrFetchSubRules.mockResolvedValue([
+        { pattern: "sub.example", apiSlug: "sub" },
+      ]);
+      const setting = {
+        rememberLastPageService: optIn,
+        lastPageServiceSlug: slug,
+        transApis: [
+          { apiSlug: "global", apiType: "Google" },
+          { apiSlug: "last", apiType: "Google", isDisabled: disabled },
+        ],
+        injectRules: true,
+        subrulesList: [
+          { url: "https://rules.example/main.json", selected: true },
+        ],
+      };
+      expect((await matchRule("https://new.example", setting)).apiSlug).toBe(
+        expected
+      );
+      expect(
+        await matchRule("https://inherited.example/post", setting)
+      ).toMatchObject({ apiSlug: expected, selector: "article" });
+      expect((await matchRule("https://fixed.example", setting)).apiSlug).toBe(
+        "fixed"
+      );
+      expect((await matchRule("https://sub.example", setting)).apiSlug).toBe(
+        "sub"
+      );
+    }
+  );
+
   test("matches legacy personal rules without enabled field", async () => {
     getRulesWithDefault.mockResolvedValue([
       {

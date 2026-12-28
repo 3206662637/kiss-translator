@@ -1189,6 +1189,19 @@ describe("Settings popup default view", () => {
     return { container, root };
   }
 
+  test("settings offer an opt-in for remembering the page service", async () => {
+    const { container, root } = await renderSettings();
+    const input = container.querySelector(
+      'input[name="rememberLastPageService"]'
+    );
+    expect(input.checked).toBe(false);
+    act(() => input.click());
+    expect(updateSetting).toHaveBeenCalledWith({
+      rememberLastPageService: true,
+    });
+    act(() => root.unmount());
+  });
+
   test("saves the selected popup default view", async () => {
     const { container, root } = await renderSettings();
     const input = container.querySelector('input[name="popupDefaultView"]');
